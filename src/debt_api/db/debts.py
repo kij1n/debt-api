@@ -2,8 +2,8 @@ from collections.abc import Sequence
 
 from sqlalchemy import Select
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
-from debt_api.db import Session
 from debt_api.db.models import Debt
 from debt_api.services.models import DebtFilter, DebtModel, IncompleteDebtModel
 
@@ -30,60 +30,56 @@ def _get_debt_stmt(filter: DebtFilter):
     return stmt
 
 
-def db_query_debt(filter: DebtFilter) -> None | Debt | Sequence[Debt]:
-    with Session() as session:
+def db_query_debt(filter: DebtFilter, session: Session) -> None | Debt | Sequence[Debt]:
+    stmt = _get_debt_stmt(filter)
+    try:
+        debts = session.scalars(stmt)
+        return debts.all()
+    except SQLAlchemyError:
+        return None
+
+
+def db_add_debt(model: DebtModel, session: Session) -> None | SQLAlchemyError:
+    try:
+        session.add(Debt(**model.model_dump()))
+        session.commit()
+    except SQLAlchemyError as e:
+        return e
+
+    return None
+
+
+def db_remove_debt(filter: DebtFilter, session: Session) -> None | Exception:
+    try:
         stmt = _get_debt_stmt(filter)
-        try:
-            debts = session.scalars(stmt)
-            return debts.all()
-        except SQLAlchemyError:
-            return None
+        debts = session.scalars(stmt).all()
+
+        if type(debts) == Debt:
+            session.delete(debts)
+        else:
+            for debt in debts:
+                session.delete(debt)
+
+        session.commit()
+    except SQLAlchemyError as e:
+        return e
 
     return None
 
 
-def db_add_debt(model: DebtModel):
-    with Session() as session:
-        try:
-            session.add(Debt(**model.model_dump()))
-            session.commit()
-        except SQLAlchemyError as e:
-            return e
+def db_update_debt(
+    model: IncompleteDebtModel, session: Session
+) -> str | Exception | DebtModel:
+    try:
+        stmt = _get_debt_stmt(DebtFilter(id=model.id))
+        debt: Debt = session.scalars(stmt).one()
 
-    return None
+        for name, val in vars(model).items():
+            if val is not None and hasattr(debt, name):
+                setattr(debt, name, val)
 
+        session.commit()
+        return DebtModel.model_validate(debt)
 
-def db_remove_debt(filter: DebtFilter) -> None | Exception:
-    with Session() as session:
-        try:
-            stmt = _get_debt_stmt(filter)
-            debts = session.scalars(stmt).all()
-
-            if type(debts) == Debt:
-                session.delete(debts)
-            else:
-                for debt in debts:
-                    session.delete(debt)
-
-            session.commit()
-        except SQLAlchemyError as e:
-            return e
-
-    return None
-
-
-def db_update_debt(model: IncompleteDebtModel) -> str | Exception | DebtModel:
-    with Session() as session:
-        try:
-            stmt = _get_debt_stmt(DebtFilter(id=model.id))
-            debt: Debt = session.scalars(stmt).one()
-
-            for name, val in vars(model).items():
-                if val is not None and hasattr(debt, name):
-                    setattr(debt, name, val)
-
-            session.commit()
-            return DebtModel.model_validate(debt)
-
-        except SQLAlchemyError as e:
-            return e
+    except SQLAlchemyError as e:
+        return e
