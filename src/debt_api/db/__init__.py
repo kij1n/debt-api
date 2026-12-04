@@ -25,4 +25,8 @@ url = URL.create(
 )
 
 engine = create_engine(url)
-Session = sessionmaker(engine)
+
+
+def get_session():
+    Session = sessionmaker(engine)
+    return Session()
