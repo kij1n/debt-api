@@ -1,13 +1,17 @@
-from fastapi import APIRouter, HTTPException, status
+from typing import Annotated
 
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from debt_api.db import get_session
 from debt_api.services.health import is_healthy
 
 router = APIRouter()
 
 
 @router.get("/api/health")
-def healthcheck():
-    if is_healthy():
+def healthcheck(session: Annotated[Session, Depends(get_session)]):
+    if is_healthy(session):
         return {"status": "healthy"}
     else:
         raise HTTPException(
