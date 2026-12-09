@@ -30,11 +30,13 @@ def _get_debt_stmt(filter: DebtFilter):
     return stmt
 
 
-def db_query_debt(filter: DebtFilter, session: Session) -> None | Debt | Sequence[Debt]:
+def db_query_debt(
+    filter: DebtFilter, session: Session
+) -> None | DebtModel | Sequence[DebtModel]:
     stmt = _get_debt_stmt(filter)
     try:
         debts = session.scalars(stmt)
-        return debts.all()
+        return [DebtModel.model_validate(debt) for debt in debts.all()]
     except SQLAlchemyError:
         return None
 
