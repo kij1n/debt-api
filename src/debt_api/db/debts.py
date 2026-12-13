@@ -1,10 +1,11 @@
-from collections.abc import Sequence
-
+from fastapi import status
 from sqlalchemy import Select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from debt_api.db.models import Debt
+from debt_api.exceptions import DatabaseError
+from debt_api.labels import ResponseLabel
 from debt_api.services.models import DebtFilter, DebtModel, IncompleteDebtModel
 
 
@@ -30,28 +31,30 @@ def _get_debt_stmt(filter: DebtFilter):
     return stmt
 
 
-def db_query_debt(
-    filter: DebtFilter, session: Session
-) -> None | DebtModel | Sequence[DebtModel]:
+def db_query_debt(filter: DebtFilter, session: Session) -> None | list[DebtModel]:
     stmt = _get_debt_stmt(filter)
     try:
         debts = session.scalars(stmt)
         return [DebtModel.model_validate(debt) for debt in debts.all()]
     except SQLAlchemyError:
-        return None
+        raise DatabaseError(
+            msg=ResponseLabel.db_error, code=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
 
 
 def db_add_debt(model: DebtModel, session: Session) -> None | SQLAlchemyError:
     try:
         session.add(Debt(**model.model_dump()))
         session.commit()
-    except SQLAlchemyError as e:
-        return e
+    except SQLAlchemyError:
+        raise DatabaseError(
+            msg=ResponseLabel.db_error, code=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
 
     return None
 
 
-def db_remove_debt(filter: DebtFilter, session: Session) -> None | Exception:
+def db_remove_debt(filter: DebtFilter, session: Session) -> None:
     try:
         stmt = _get_debt_stmt(filter)
         debts = session.scalars(stmt).all()
@@ -63,15 +66,13 @@ def db_remove_debt(filter: DebtFilter, session: Session) -> None | Exception:
                 session.delete(debt)
 
         session.commit()
-    except SQLAlchemyError as e:
-        return e
+    except SQLAlchemyError:
+        raise DatabaseError(
+            msg=ResponseLabel.db_error, code=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
 
-    return None
 
-
-def db_update_debt(
-    model: IncompleteDebtModel, session: Session
-) -> str | Exception | DebtModel:
+def db_update_debt(model: IncompleteDebtModel, session: Session) -> DebtModel:
     try:
         stmt = _get_debt_stmt(DebtFilter(id=model.id))
         debt: Debt = session.scalars(stmt).one()
@@ -83,5 +84,7 @@ def db_update_debt(
         session.commit()
         return DebtModel.model_validate(debt)
 
-    except SQLAlchemyError as e:
-        return e
+    except SQLAlchemyError:
+        raise DatabaseError(
+            msg=ResponseLabel.db_error, code=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
