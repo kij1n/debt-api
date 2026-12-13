@@ -1,14 +1,13 @@
-from collections.abc import Sequence
-
+from fastapi import status
 from sqlalchemy.orm import Session
 
 from debt_api.db.debts import db_add_debt, db_query_debt, db_remove_debt, db_update_debt
+from debt_api.exceptions import InvalidFilter
+from debt_api.labels import ResponseLabel
 from debt_api.services.models import DebtFilter, DebtModel, IncompleteDebtModel
 
 
-def get_debt(
-    filter: DebtFilter, session: Session
-) -> None | DebtModel | Sequence[DebtModel]:
+def get_debt(filter: DebtFilter, session: Session) -> None | list[DebtModel]:
     return db_query_debt(filter, session)
 
 
@@ -16,17 +15,19 @@ def add_debt(model: DebtModel, session: Session) -> None | Exception:
     return db_add_debt(model, session)
 
 
-def update_debt(
-    model: IncompleteDebtModel, session: Session
-) -> str | Exception | DebtModel:
+def update_debt(model: IncompleteDebtModel, session: Session) -> DebtModel:
     if db_query_debt(DebtFilter(id=model.id), session) is None:
-        return "No debt with this id."
+        raise InvalidFilter(
+            msg=ResponseLabel.no_item_with_this_id, code=status.HTTP_409_CONFLICT
+        )
 
     return db_update_debt(model, session)
 
 
-def delete_debt(filter: DebtFilter, session: Session) -> None | str | Exception:
+def delete_debt(filter: DebtFilter, session: Session) -> None:
     if db_query_debt(DebtFilter(id=filter.id), session) is None:
-        return "No debt with this id."
+        raise InvalidFilter(
+            msg=ResponseLabel.no_item_with_this_id, code=status.HTTP_409_CONFLICT
+        )
 
     return db_remove_debt(filter, session)

@@ -15,7 +15,7 @@ router = APIRouter()
 def api_get_debtor(
     filter: Annotated[DebtorFilter, Query()],
     session: Annotated[Session, Depends(get_session)],
-):
+) -> ResponseTemplate:
     data = get_debtor(filter, session)
     return ResponseTemplate(data=data)
 
@@ -27,16 +27,15 @@ def api_add_debtor(
     body: Annotated[DebtorModel, Body()],
     session: Annotated[Session, Depends(get_session)],
     response: Response,
-):
+) -> ResponseTemplate:
     data = add_debtor(model=body, session=session)
-    if data is None:
-        return ResponseTemplate(data=data)
-    else:
-        return ResponseTemplate(errors=[data])
+    return ResponseTemplate(data=data)
 
 
 @router.get("/api/debtor/{id}", response_model=ResponseTemplate)
-def api_get_debtor_by_id(id: int, session: Annotated[Session, Depends(get_session)]):
+def api_get_debtor_by_id(
+    id: int, session: Annotated[Session, Depends(get_session)]
+) -> ResponseTemplate:
     data = get_debtor(DebtorFilter(id=id), session)
     return ResponseTemplate(data=data)
 
@@ -46,15 +45,12 @@ def api_update_debtor_by_id(
     id: int,
     body: Annotated[IncompleteDebtorModel, Body()],
     session: Annotated[Session, Depends(get_session)],
-):
+) -> ResponseTemplate:
     body.id = id
     data = update_debtor(body, session)
-    if isinstance(data, DebtorModel):
-        return ResponseTemplate(data=data)
-    else:
-        return ResponseTemplate(errors=[data])
+    return ResponseTemplate(data=data)
 
 
-@router.delete("/api/debtor/{id}", response_model=ResponseTemplate)
-def api_delete_debtor_by_id(id: int, session: Annotated[Session, Depends(get_session)]):
-    pass
+# @router.delete("/api/debtor/{id}", response_model=ResponseTemplate)
+# def api_delete_debtor_by_id(id: int, session: Annotated[Session, Depends(get_session)]):
+#     pass

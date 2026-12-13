@@ -1,10 +1,13 @@
 from collections.abc import Sequence
 
+from fastapi import status
 from sqlalchemy import Select, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from debt_api.db.models import Debtor
+from debt_api.exceptions import DatabaseError
+from debt_api.labels import ResponseLabel
 from debt_api.services.models import DebtorFilter, DebtorModel, IncompleteDebtorModel
 
 
@@ -54,19 +57,21 @@ def db_query_debtor(
     return session.scalars(stmt).all()
 
 
-def db_add_debtor(model: DebtorModel, session: Session) -> None | Exception:
+def db_add_debtor(model: DebtorModel, session: Session) -> DebtorModel | None:
     try:
         session.add(Debtor(**model.model_dump()))
         session.commit()
-    except SQLAlchemyError as e:
-        return e
+    except SQLAlchemyError:
+        raise DatabaseError(
+            msg=ResponseLabel.db_error, code=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
 
-    return None
+    return model
 
 
 def db_update_debtor(
     model: IncompleteDebtorModel, session: Session
-) -> str | Exception | DebtorModel:
+) -> DebtorModel | None:
     try:
         stmt = _prepare_exclusive_get_stmt(
             session, DebtorFilter(id=model.id), wait_for_update=True
@@ -81,5 +86,7 @@ def db_update_debtor(
 
         return DebtorModel.model_validate(debtor)
 
-    except SQLAlchemyError as e:
-        return e
+    except SQLAlchemyError:
+        raise DatabaseError(
+            msg=ResponseLabel.db_error, code=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
