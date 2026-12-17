@@ -1,12 +1,14 @@
 from datetime import date
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from debt_api.db.models import DebtDireciton
 
 
 class DebtModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     # batch_id: int | None = None
     debtor_id: int
@@ -18,6 +20,8 @@ class DebtModel(BaseModel):
 
 
 class IncompleteDebtModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int | None = None
     batch_id: int | None = None
     debtor_name: int

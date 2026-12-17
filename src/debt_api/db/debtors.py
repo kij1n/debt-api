@@ -1,5 +1,3 @@
-from collections.abc import Sequence
-
 from fastapi import status
 from sqlalchemy import Select, select
 from sqlalchemy.exc import SQLAlchemyError
@@ -48,25 +46,30 @@ def _prepare_exclusive_get_stmt(
 
 def db_query_debtor(
     filter: DebtorFilter, session: Session
-) -> None | Debtor | Sequence[Debtor]:
+) -> None | DebtorModel | list[DebtorModel]:
     if filter.id is not None or filter.name is not None:
         stmt = _prepare_exclusive_get_stmt(session, filter)
-        return session.scalars(stmt).first()
+        debtor = session.scalars(stmt).first()
+        return DebtorModel.model_validate(debtor) if debtor else None
 
     stmt = _prepare_get_stmt(session, filter)
-    return session.scalars(stmt).all()
+    return [
+        DebtorModel.model_validate(debtor) for debtor in session.scalars(stmt).all()
+    ]
 
 
 def db_add_debtor(model: DebtorModel, session: Session) -> DebtorModel | None:
+    debtor = Debtor(**model.model_dump(exclude_none=True))
     try:
-        session.add(Debtor(**model.model_dump()))
+        session.add(debtor)
         session.commit()
+        session.refresh(debtor)
     except SQLAlchemyError:
         raise DatabaseError(
             msg=ResponseLabel.db_error, code=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
 
-    return model
+    return DebtorModel.model_validate(debtor, extra="ignore")
 
 
 def db_update_debtor(
