@@ -50,7 +50,7 @@ def cleanup():
     db_cleanup()
 
 
-@pytest.fixture
+@pytest.fixture(scope="function")
 def client():
     app.dependency_overrides[get_session] = get_test_session
     try:
