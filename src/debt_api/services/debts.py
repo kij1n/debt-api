@@ -11,7 +11,7 @@ def get_debt(filter: DebtFilter, session: Session) -> None | list[DebtModel]:
     return db_query_debt(filter, session)
 
 
-def add_debt(model: DebtModel, session: Session) -> None | Exception:
+def add_debt(model: DebtModel, session: Session) -> None | DebtModel:
     return db_add_debt(model, session)
 
 
