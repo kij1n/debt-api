@@ -42,16 +42,19 @@ def db_query_debt(filter: DebtFilter, session: Session) -> None | list[DebtModel
         )
 
 
-def db_add_debt(model: DebtModel, session: Session) -> None | SQLAlchemyError:
+def db_add_debt(model: DebtModel, session: Session) -> None | DebtModel:
+    debt = Debt(**model.model_dump())
+
     try:
-        session.add(Debt(**model.model_dump()))
+        session.add(debt)
         session.commit()
+        session.refresh(debt)
     except SQLAlchemyError:
         raise DatabaseError(
             msg=ResponseLabel.db_error, code=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
 
-    return None
+    return DebtModel.model_validate(debt, extra="ignore")
 
 
 def db_remove_debt(filter: DebtFilter, session: Session) -> None:

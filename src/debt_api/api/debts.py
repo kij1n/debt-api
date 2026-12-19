@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Query
+from fastapi import APIRouter, Body, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from debt_api.api.template import ResponseTemplate
@@ -20,13 +20,15 @@ def api_get_debt(
     return ResponseTemplate(data=data)
 
 
-@router.post("/api/debts/", response_model=ResponseTemplate)
+@router.post(
+    "/api/debts/", response_model=ResponseTemplate, status_code=status.HTTP_201_CREATED
+)
 def api_add_debt(
     model: Annotated[DebtModel, Body()],
     session: Annotated[Session, Depends(get_session)],
 ) -> ResponseTemplate:
-    add_debt(model, session)
-    return ResponseTemplate()
+    data = add_debt(model, session)
+    return ResponseTemplate(data=data)
 
 
 @router.get("/api/debts/{id}", response_model=ResponseTemplate)
@@ -51,7 +53,11 @@ def api_update_debt(
     return ResponseTemplate(data=data)
 
 
-@router.delete("/api/debts/{id}", response_model=ResponseTemplate)
+@router.delete(
+    "/api/debts/{id}",
+    response_model=ResponseTemplate,
+    status_code=status.HTTP_204_NO_CONTENT,
+)
 def api_delete_debt(
     id: int, session: Annotated[Session, Depends(get_session)]
 ) -> ResponseTemplate:
