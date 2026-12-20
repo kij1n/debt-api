@@ -11,6 +11,10 @@ class ItemAlreadyExists(AppError):
     pass
 
 
+class ItemDoesNotExist(AppError):
+    pass
+
+
 class InvalidFilter(AppError):
     pass
 

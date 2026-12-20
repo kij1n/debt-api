@@ -3,11 +3,17 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from debt_api.api.template import ResponseTemplate
-from debt_api.exceptions import DatabaseError, InvalidFilter, ItemAlreadyExists
+from debt_api.exceptions import (
+    DatabaseError,
+    InvalidFilter,
+    ItemAlreadyExists,
+    ItemDoesNotExist,
+)
 
 
 def register_exception_handlers(app: FastAPI):
     @app.exception_handler(ItemAlreadyExists)
+    @app.exception_handler(ItemDoesNotExist)
     @app.exception_handler(InvalidFilter)
     @app.exception_handler(DatabaseError)
     def general_handler(
