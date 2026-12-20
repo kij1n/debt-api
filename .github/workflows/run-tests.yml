@@ -1,0 +1,30 @@
+name: Run tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: qwerty
+      TEST_DB_PORT: 5432
+      TEST_DB_USER: postgres
+      TEST_DB: postgres
+      TEST_DB_SERVER: localhost
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Create .env file
+        run: |
+          echo "POSTGRES_PASWORD=${{ env.POSTGRES_PASSWORD }}" > .env
+          echo "TEST_DB_PORT=${{ env.TEST_DB_PORT }}" >> .env
+          echo "TEST_DB_USER=${{ env.TEST_DB_USER }}" >> .env
+          echo "TEST_DB=${{ env.TEST_DB }}" >> .env
+          echo "TEST_DB_PASSWORD=${{ env.POSTGRES_PASSWORD }}" >> .env
+      - run: uv sync --locked --all-extras --dev
+      - run: docker compose up -d --wait
+      - run: uv run pytest
