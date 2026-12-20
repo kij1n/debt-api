@@ -43,7 +43,7 @@ def db_query_debt(filter: DebtFilter, session: Session) -> None | list[DebtModel
 
 
 def db_add_debt(model: DebtModel, session: Session) -> None | DebtModel:
-    debt = Debt(**model.model_dump())
+    debt = Debt(**model.model_dump(by_alias=False))
 
     try:
         session.add(debt)
