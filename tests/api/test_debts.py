@@ -40,7 +40,7 @@ def _fake_debt(seed: int, debtor_id: int) -> DebtModel:
     return DebtModel(
         debtor_id=debtor_id,
         amount=random.randint(1, 1000),
-        description=f.sentence(nb_words=random.randint(1, 30)),
+        description=f.sentence(nb_words=random.randint(1, 10)),
         direction=random.choice([DebtDireciton.LENT, DebtDireciton.BORROWED]),
     )
 
