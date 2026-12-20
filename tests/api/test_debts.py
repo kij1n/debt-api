@@ -16,6 +16,7 @@ from debt_api.db.models import DebtDireciton
 from debt_api.labels import ResponseLabel
 from debt_api.services.models.debt import DebtModel
 from debt_api.services.models.debtor import DebtorModel
+from tests.helpers import assert_same_debt, extract_debt_data, extract_debtor_data
 
 
 def test_get_nonexistent_debt(client, cleanup):
@@ -51,9 +52,7 @@ def _fake_debtor(seed: int) -> DebtorModel:
 
 def test_add_debt_with_nonexistend_debtor(client, cleanup):
     fake_debt = _fake_debt(seed=1, debtor_id=1).model_dump(mode="json")
-    print(fake_debt)
     response = client.post("/api/debts/", json=fake_debt)
-    print(response.json())
     assert response.status_code == status.HTTP_409_CONFLICT
     assert (
         response.json()
@@ -66,24 +65,12 @@ def _create_debtor(client) -> int:
     response = client.post("/api/debtor/", json=fake_debtor)
     assert response.status_code == status.HTTP_201_CREATED
 
-    return response.json()["data"].get("id")
+    data = extract_debtor_data(response)
 
+    if data.id is None:
+        raise ValueError("ID nie może być 'None'")
 
-def _verify_correct_debt(response, orig: DebtModel) -> bool:
-    json = response.json()
-    if type(json["data"]) == list:
-        data = json["data"][0]
-    else:
-        data = json["data"]
-
-    return all(
-        [
-            int(data.get("debtor_id")) == int(orig.debtor_id),
-            float(data.get("amount")) == float(orig.amount),
-            data.get("description") == orig.description,
-            data.get("direction") == str(orig.direction),
-        ]
-    )
+    return data.id
 
 
 def test_add_debt(client, cleanup):
@@ -92,13 +79,10 @@ def test_add_debt(client, cleanup):
     response = client.post("/api/debts/", json=fake_debt.model_dump(mode="json"))
     assert response.status_code == status.HTTP_201_CREATED
 
-    data = response.json()["data"]
+    assert_same_debt(response, fake_debt)
 
-    assert _verify_correct_debt(response, fake_debt)
-
-    assert type(data.get("id")) == int
-
-    added = datetime.datetime.fromisoformat(data.get("date_added")).date()
+    data = extract_debt_data(response)
+    added = datetime.datetime.fromisoformat(str(data.date_added)).date()
     assert added == datetime.datetime.now(tz=datetime.UTC).date()
 
 
@@ -108,11 +92,11 @@ def test_get_debt_by_id(client, cleanup):
     response = client.post("/api/debts/", json=fake_debt.model_dump(mode="json"))
     assert response.status_code == status.HTTP_201_CREATED
 
-    id = response.json()["data"].get("id")
+    id = extract_debt_data(response).id
 
     response = client.get(f"/api/debts/{id}")
     assert response.status_code == status.HTTP_200_OK
-    assert _verify_correct_debt(response, fake_debt)
+    assert_same_debt(response, fake_debt)
 
 
 def test_get_debt_by_filter(client, cleanup):
@@ -126,41 +110,42 @@ def test_get_debt_by_filter(client, cleanup):
     # Debtor id
     response = client.get(f"/api/debts/?debtor_id={debtor_id}")
     assert response.status_code == status.HTTP_200_OK
-    assert _verify_correct_debt(response, fake_debt)
+    assert_same_debt(response, fake_debt)
 
     # Date range
     today = datetime.datetime.now(tz=datetime.UTC).date()
 
     response = client.get(f"/api/debts/?date_to={today}")
     assert response.status_code == status.HTTP_200_OK
-    assert _verify_correct_debt(response, fake_debt)
+    assert_same_debt(response, fake_debt)
 
     response = client.get(f"/api/debts/?date_from={today}")
     assert response.status_code == status.HTTP_200_OK
-    assert _verify_correct_debt(response, fake_debt)
+    assert_same_debt(response, fake_debt)
 
     response = client.get(f"/api/debts/?date_to={today}&date_from={today}")
     assert response.status_code == status.HTTP_200_OK
-    assert _verify_correct_debt(response, fake_debt)
+    assert_same_debt(response, fake_debt)
 
     # Amount
     response = client.get(f"/api/debts/?amount_min={amount}")
     assert response.status_code == status.HTTP_200_OK
-    assert _verify_correct_debt(response, fake_debt)
+    assert_same_debt(response, fake_debt)
 
     response = client.get(f"/api/debts/?amount_max={amount}")
     assert response.status_code == status.HTTP_200_OK
-    assert _verify_correct_debt(response, fake_debt)
+    assert_same_debt(response, fake_debt)
 
     response = client.get(f"/api/debts/?amount_min={amount}&amount_max={amount}")
     assert response.status_code == status.HTTP_200_OK
-    assert _verify_correct_debt(response, fake_debt)
+    assert_same_debt(response, fake_debt)
 
 
 def _post_debt(client, count: int, debtor_id: int) -> None:
     for i in range(count):
         fake_debt = _fake_debt(i, debtor_id)
         response = client.post("/api/debts/", json=fake_debt.model_dump(mode="json"))
+        print(response.json())
         assert response.status_code == status.HTTP_201_CREATED
 
 
