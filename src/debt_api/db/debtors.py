@@ -59,7 +59,7 @@ def db_query_debtor(
 
 
 def db_add_debtor(model: DebtorModel, session: Session) -> DebtorModel | None:
-    debtor = Debtor(**model.model_dump(exclude_none=True))
+    debtor = Debtor(**model.model_dump(exclude_none=True, by_alias=False))
     try:
         session.add(debtor)
         session.commit()

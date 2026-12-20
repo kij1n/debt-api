@@ -1,12 +1,12 @@
 from datetime import date
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
+
+from debt_api.services.models.base_config import BaseConfig
 
 
-class PaymentModel(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
+class PaymentModel(BaseConfig):
     id: int
     debtor_id: int
     amount: Decimal = Field(ge=0)
@@ -14,9 +14,7 @@ class PaymentModel(BaseModel):
     date_added: date
 
 
-class IncompletePaymentModel(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
+class IncompletePaymentModel(BaseConfig):
     id: int | None = None
     debtor_id: int | None = None
     amount: Decimal | None = Field(None, ge=0)

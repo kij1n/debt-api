@@ -9,6 +9,7 @@ import random
 from decimal import Decimal
 
 import faker
+import pytest
 from fastapi import status
 
 from debt_api.api.template import ResponseTemplate
@@ -149,6 +150,7 @@ def _post_debt(client, count: int, debtor_id: int) -> None:
         assert response.status_code == status.HTTP_201_CREATED
 
 
+@pytest.mark.slow
 def test_get_existing_debt_limit_and_pagination(client, cleanup):
     debtor_id = _create_debtor(client)
     count = 400

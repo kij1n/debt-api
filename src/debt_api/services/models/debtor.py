@@ -1,19 +1,15 @@
 from datetime import date
 
-from pydantic import BaseModel, ConfigDict
+from debt_api.services.models.base_config import BaseConfig
 
 
-class DebtorModel(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
+class DebtorModel(BaseConfig):
     id: int | None = None
     name: str
     date_added: date | None = None
 
 
-class IncompleteDebtorModel(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
+class IncompleteDebtorModel(BaseConfig):
     id: int | None = None
     name: str | None = None
     date_added: date | None = None
