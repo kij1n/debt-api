@@ -55,11 +55,8 @@ def api_update_debt(
 
 @router.delete(
     "/api/debts/{id}",
-    response_model=ResponseTemplate,
+    response_model=None,
     status_code=status.HTTP_204_NO_CONTENT,
 )
-def api_delete_debt(
-    id: int, session: Annotated[Session, Depends(get_session)]
-) -> ResponseTemplate:
-    data = delete_debt(DebtFilter(id=id), session)
-    return ResponseTemplate(data=data)
+def api_delete_debt(id: int, session: Annotated[Session, Depends(get_session)]) -> None:
+    delete_debt(DebtFilter(id=id), session)

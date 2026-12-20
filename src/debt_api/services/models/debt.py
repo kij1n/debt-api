@@ -9,13 +9,13 @@ from debt_api.db.models import DebtDireciton
 class DebtModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
+    id: int | None = None
     # batch_id: int | None = None
     debtor_id: int
     amount: Decimal = Field(ge=0)
     description: str
     direction: DebtDireciton
-    date_added: date
+    date_added: date | None = None
     date_settled: date | None = None
 
 
