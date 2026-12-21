@@ -1,4 +1,3 @@
-from fastapi import status
 from sqlalchemy import Select, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -65,9 +64,7 @@ def db_add_debtor(model: DebtorModel, session: Session) -> DebtorModel | None:
         session.commit()
         session.refresh(debtor)
     except SQLAlchemyError:
-        raise DatabaseError(
-            msg=ResponseLabel.db_error, code=status.HTTP_500_INTERNAL_SERVER_ERROR
-        )
+        raise DatabaseError(msg=ResponseLabel.db_error)
 
     return DebtorModel.model_validate(debtor, extra="ignore")
 
@@ -90,6 +87,4 @@ def db_update_debtor(
         return DebtorModel.model_validate(debtor)
 
     except SQLAlchemyError:
-        raise DatabaseError(
-            msg=ResponseLabel.db_error, code=status.HTTP_500_INTERNAL_SERVER_ERROR
-        )
+        raise DatabaseError(msg=ResponseLabel.db_error)

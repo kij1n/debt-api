@@ -54,7 +54,7 @@ def _fake_debtor(seed: int) -> DebtorModel:
 def test_add_debt_with_nonexistend_debtor(client, cleanup):
     fake_debt = _fake_debt(seed=1, debtor_id=1).model_dump(mode="json")
     response = client.post("/api/debts/", json=fake_debt)
-    assert response.status_code == status.HTTP_409_CONFLICT
+    assert response.status_code == status.HTTP_404_NOT_FOUND
     assert (
         response.json()
         == ResponseTemplate(error=ResponseLabel.debtor_does_not_exist).model_dump()
