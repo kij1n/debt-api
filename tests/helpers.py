@@ -1,35 +1,25 @@
+from pydantic import BaseModel
+
 from debt_api.services.models.debt import DebtModel
-from debt_api.services.models.debtor import DebtorModel
 
 
-def extract_debtor_data(response) -> DebtorModel:
-    json = response.json()
-    if type(json["data"]) == list:
-        data = json["data"][0]
+def extract_one[T: BaseModel](response, model: type[T]) -> T:
+    data = response.json()["data"]
+    if isinstance(data, list):
+        raise TypeError("Response should contain only one object.")
+
+    return model.model_validate(data)
+
+
+def extract_many[T: BaseModel](response, model: type[T]) -> list[T]:
+    return [model.model_validate(item) for item in response.json()["data"]]
+
+
+def assert_same[T: BaseModel](response, orig: T, model: type[T]) -> None:
+    if T == DebtModel:
+        exclude = {"id", "date_added", "date_settled"}
     else:
-        data = json["data"]
+        exclude = {"id", "date_added"}
 
-    return DebtorModel.model_validate(data)
-
-
-def extract_debt_data(response) -> DebtModel:
-    json = response.json()
-    if type(json["data"]) == list:
-        data = json["data"][0]
-    else:
-        data = json["data"]
-    return DebtModel.model_validate(data)
-
-
-def assert_same_debt(response, orig: DebtModel) -> None:
-    data = extract_debt_data(response)
-
-    exclude = {"id", "date_added", "date_settled"}
-    assert data.model_dump(exclude=exclude) == orig.model_dump(exclude=exclude)
-
-
-def assert_same_debtor(response, orig: DebtorModel) -> None:
-    data = extract_debtor_data(response)
-
-    exclude = {"id", "date_added"}
+    data = extract_one(response, type(orig))
     assert data.model_dump(exclude=exclude) == orig.model_dump(exclude=exclude)

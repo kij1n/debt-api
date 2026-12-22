@@ -7,7 +7,7 @@ from fastapi import status
 from debt_api.api.template import ResponseTemplate
 from debt_api.labels import ResponseLabel
 from debt_api.services.models.debtor import DebtorModel
-from tests.helpers import assert_same_debtor, extract_debtor_data
+from tests.helpers import assert_same, extract_one
 
 
 def test_get_nonexistent_debtor(client, cleanup):
@@ -35,10 +35,10 @@ def test_add_debtor(client, cleanup):
     response = client.post("/api/debtor/", json=fake_debtor.model_dump(mode="json"))
     assert response.status_code == status.HTTP_201_CREATED
 
-    data = extract_debtor_data(response)
+    data = extract_one(response, DebtorModel)
 
     assert data.name == fake_debtor.name
-    assert type(data.id) == int
+    assert isinstance(data.id, int)
 
     added = datetime.datetime.fromisoformat(str(data.date_added)).date()
     assert added == datetime.datetime.now(tz=datetime.UTC).date()
@@ -66,12 +66,11 @@ def test_get_existing_debtor_by_id(client, cleanup):
     response = client.post("/api/debtor/", json=fake_debtor.model_dump(mode="json"))
     assert response.status_code == status.HTTP_201_CREATED
 
-    id = extract_debtor_data(response).id
+    id = extract_one(response, DebtorModel).id
     get_response = client.get(f"/api/debtor/{id}")
     assert get_response.status_code == status.HTTP_200_OK
 
-    data = extract_debtor_data(get_response)
-    assert data.name == fake_debtor.name
+    assert_same(get_response, fake_debtor, DebtorModel)
 
 
 def test_get_existsing_debtor_by_filter(client, cleanup):
@@ -82,38 +81,38 @@ def test_get_existsing_debtor_by_filter(client, cleanup):
     assert response.status_code == status.HTTP_201_CREATED
 
     # test id
-    id = extract_debtor_data(response).id
+    id = extract_one(response, DebtorModel).id
     get_response = client.get(f"/api/debtor/?id={id}")
-    assert_same_debtor(get_response, fake_debtor)
+    assert_same(get_response, fake_debtor, DebtorModel)
 
     # test name
     name = fake_debtor.name
     get_response = client.get(f"/api/debtor/?name={name}")
-    assert_same_debtor(get_response, fake_debtor)
+    assert_same(get_response, fake_debtor, DebtorModel)
 
     # test date range
     today = datetime.datetime.now(tz=datetime.UTC).date()
     get_response = client.get(f"/api/debtor/?date_from={today}")
-    assert_same_debtor(get_response, fake_debtor)
+    assert_same(get_response, fake_debtor, DebtorModel)
 
     get_response = client.get(f"/api/debtor/?date_to={today}")
-    assert_same_debtor(get_response, fake_debtor)
+    assert_same(get_response, fake_debtor, DebtorModel)
     get_response = client.get(f"/api/debtor/?date_from={today}&date_to={today}")
-    assert_same_debtor(get_response, fake_debtor)
+    assert_same(get_response, fake_debtor, DebtorModel)
 
     # test all
     get_response = client.get(
         f"/api/debtor/?date_from={today}&date_to={today}&name={name}"
     )
-    assert_same_debtor(get_response, fake_debtor)
+    assert_same(get_response, fake_debtor, DebtorModel)
 
     get_response = client.get(f"/api/debtor/?date_from={today}&date_to={today}&id={id}")
-    assert_same_debtor(get_response, fake_debtor)
+    assert_same(get_response, fake_debtor, DebtorModel)
 
     get_response = client.get(
         f"/api/debtor/?date_from={today}&date_to={today}&id={id}&name={name}"
     )
-    assert_same_debtor(get_response, fake_debtor)
+    assert_same(get_response, fake_debtor, DebtorModel)
 
 
 def _post_debtor(client, count: int = 1):
@@ -159,7 +158,7 @@ def test_update_debtor_info(client, cleanup):
     response = client.post("/api/debtor/", json=fake_debtor.model_dump(mode="json"))
     assert response.status_code == status.HTTP_201_CREATED
 
-    id = extract_debtor_data(response).id
+    id = extract_one(response, DebtorModel).id
 
     new_debtor = _get_random_debtor(seed=2)
     response = client.patch(
@@ -168,7 +167,7 @@ def test_update_debtor_info(client, cleanup):
     assert response.status_code == status.HTTP_200_OK
 
     get_response = client.get(f"/api/debtor/{id}")
-    assert_same_debtor(get_response, new_debtor)
+    assert_same(get_response, new_debtor, DebtorModel)
 
 
 def test_update_nonexisting_debtor_info(client, cleanup):
