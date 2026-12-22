@@ -19,6 +19,8 @@ def _get_debt_stmt(filter: DebtFilter):
         stmt = stmt.where(Debt.date_added >= filter.date_from)
     if filter.date_to is not None:
         stmt = stmt.where(Debt.date_added <= filter.date_to)
+    if filter.id is not None:
+        stmt = stmt.where(Debt.id == filter.id)
     if filter.debtor_id is not None:
         stmt = stmt.where(Debt.debtor_id == filter.debtor_id)
 
@@ -30,11 +32,16 @@ def _get_debt_stmt(filter: DebtFilter):
     return stmt
 
 
-def db_query_debt(filter: DebtFilter, session: Session) -> None | list[DebtModel]:
+def db_query_debt(
+    filter: DebtFilter, session: Session
+) -> None | DebtModel | list[DebtModel]:
     stmt = _get_debt_stmt(filter)
     try:
-        debts = session.scalars(stmt)
-        return [DebtModel.model_validate(debt) for debt in debts.all()]
+        debts = session.scalars(stmt).all()
+        if len(debts) == 0:
+            return DebtModel.model_validate(debts[0])
+
+        return [DebtModel.model_validate(debt) for debt in debts]
     except SQLAlchemyError:
         raise DatabaseError(msg=ResponseLabel.db_error)
 
@@ -55,13 +62,11 @@ def db_add_debt(model: DebtModel, session: Session) -> None | DebtModel:
 def db_remove_debt(filter: DebtFilter, session: Session) -> None:
     try:
         stmt = _get_debt_stmt(filter)
+
         debts = session.scalars(stmt).all()
 
-        if type(debts) == Debt:
-            session.delete(debts)
-        else:
-            for debt in debts:
-                session.delete(debt)
+        for debt in debts:
+            session.delete(debt)
 
         session.commit()
     except SQLAlchemyError:

@@ -9,7 +9,9 @@ from debt_api.services.models import DebtFilter, DebtModel, IncompleteDebtModel
 from debt_api.services.models.filtering import DebtorFilter
 
 
-def get_debt(filter: DebtFilter, session: Session) -> None | list[DebtModel]:
+def get_debt(
+    filter: DebtFilter, session: Session
+) -> None | DebtModel | list[DebtModel]:
     return db_query_debt(filter, session)
 
 

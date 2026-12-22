@@ -147,7 +147,6 @@ def _post_debt(client, count: int, debtor_id: int) -> None:
     for i in range(count):
         fake_debt = _fake_debt(i, debtor_id)
         response = client.post("/api/debts/", json=fake_debt.model_dump(mode="json"))
-        print(response.json())
         assert response.status_code == status.HTTP_201_CREATED
 
 
