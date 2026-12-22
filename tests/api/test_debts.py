@@ -17,7 +17,7 @@ from debt_api.db.models import DebtDireciton
 from debt_api.labels import ResponseLabel
 from debt_api.services.models.debt import DebtModel
 from debt_api.services.models.debtor import DebtorModel
-from tests.helpers import assert_same_debt, extract_debt_data, extract_debtor_data
+from tests.helpers import assert_same, extract_many, extract_one
 
 
 def test_get_nonexistent_debt(client, cleanup):
@@ -66,7 +66,7 @@ def _create_debtor(client) -> int:
     response = client.post("/api/debtor/", json=fake_debtor)
     assert response.status_code == status.HTTP_201_CREATED
 
-    data = extract_debtor_data(response)
+    data = extract_one(response, DebtorModel)
 
     if data.id is None:
         raise ValueError("ID nie może być 'None'")
@@ -80,9 +80,9 @@ def test_add_debt(client, cleanup):
     response = client.post("/api/debts/", json=fake_debt.model_dump(mode="json"))
     assert response.status_code == status.HTTP_201_CREATED
 
-    assert_same_debt(response, fake_debt)
+    assert_same(response, fake_debt, DebtModel)
 
-    data = extract_debt_data(response)
+    data = extract_one(response, DebtModel)
     added = datetime.datetime.fromisoformat(str(data.date_added)).date()
     assert added == datetime.datetime.now(tz=datetime.UTC).date()
 
@@ -93,11 +93,12 @@ def test_get_debt_by_id(client, cleanup):
     response = client.post("/api/debts/", json=fake_debt.model_dump(mode="json"))
     assert response.status_code == status.HTTP_201_CREATED
 
-    id = extract_debt_data(response).id
+    id = extract_one(response, DebtModel).id
 
     response = client.get(f"/api/debts/{id}")
     assert response.status_code == status.HTTP_200_OK
-    assert_same_debt(response, fake_debt)
+    assert not isinstance(response.json()["data"], list)
+    assert_same(response, fake_debt, DebtModel)
 
 
 def test_get_debt_by_filter(client, cleanup):
@@ -111,35 +112,35 @@ def test_get_debt_by_filter(client, cleanup):
     # Debtor id
     response = client.get(f"/api/debts/?debtor_id={debtor_id}")
     assert response.status_code == status.HTTP_200_OK
-    assert_same_debt(response, fake_debt)
+    assert_same(response, fake_debt, DebtModel)
 
     # Date range
     today = datetime.datetime.now(tz=datetime.UTC).date()
 
     response = client.get(f"/api/debts/?date_to={today}")
     assert response.status_code == status.HTTP_200_OK
-    assert_same_debt(response, fake_debt)
+    assert_same(response, fake_debt, DebtModel)
 
     response = client.get(f"/api/debts/?date_from={today}")
     assert response.status_code == status.HTTP_200_OK
-    assert_same_debt(response, fake_debt)
+    assert_same(response, fake_debt, DebtModel)
 
     response = client.get(f"/api/debts/?date_to={today}&date_from={today}")
     assert response.status_code == status.HTTP_200_OK
-    assert_same_debt(response, fake_debt)
+    assert_same(response, fake_debt, DebtModel)
 
     # Amount
     response = client.get(f"/api/debts/?amount_min={amount}")
     assert response.status_code == status.HTTP_200_OK
-    assert_same_debt(response, fake_debt)
+    assert_same(response, fake_debt, DebtModel)
 
     response = client.get(f"/api/debts/?amount_max={amount}")
     assert response.status_code == status.HTTP_200_OK
-    assert_same_debt(response, fake_debt)
+    assert_same(response, fake_debt, DebtModel)
 
     response = client.get(f"/api/debts/?amount_min={amount}&amount_max={amount}")
     assert response.status_code == status.HTTP_200_OK
-    assert_same_debt(response, fake_debt)
+    assert_same(response, fake_debt, DebtModel)
 
 
 def _post_debt(client, count: int, debtor_id: int) -> None:
@@ -173,3 +174,18 @@ def test_get_existing_debt_limit_and_pagination(client, cleanup):
     for i in [-1, 0, 1000]:
         response = client.get(f"/api/debts/?debtor_id={debtor_id}&limit={i}")
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+def test_delete_debt(client, cleanup):
+    debtor_id = _create_debtor(client)
+    count = 30
+    _post_debt(client, count, debtor_id)
+
+    response = client.delete("/api/debts/1")
+    assert response.status_code == status.HTTP_204_NO_CONTENT
+
+    response = client.get(f"/api/debts/?debtor_id={debtor_id}")
+    assert response.status_code == status.HTTP_200_OK
+
+    data = extract_many(response, DebtModel)
+    assert len(data) == count - 1
