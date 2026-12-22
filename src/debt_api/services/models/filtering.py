@@ -1,20 +1,22 @@
 from datetime import date
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
+
+from debt_api.services.models.base_config import BaseConfig
 
 
-class Pagination(BaseModel):
+class Pagination(BaseConfig):
     limit: int = Field(50, ge=1, le=200)
     offset: int = Field(0, ge=0)
 
 
-class DateRange(BaseModel):
+class DateRange(BaseConfig):
     date_from: date | None = None
     date_to: date | None = None
 
 
-class AmountRange(BaseModel):
+class AmountRange(BaseConfig):
     amount_min: Decimal | None = Field(None, ge=0)
     amount_max: Decimal | None = Field(None, ge=0)
 
