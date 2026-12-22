@@ -184,7 +184,7 @@ def test_delete_debt(client, cleanup):
     response = client.delete("/api/debts/1")
     assert response.status_code == status.HTTP_204_NO_CONTENT
 
-    response = client.get(f"/api/debts/?debtor_id={debtor_id}")
+    response = client.get(f"/api/debts/?debtorId={debtor_id}")
     assert response.status_code == status.HTTP_200_OK
 
     data = extract_many(response, DebtModel)
