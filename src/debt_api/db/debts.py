@@ -1,11 +1,13 @@
-from sqlalchemy import Select
+from sqlalchemy import Select, desc
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from debt_api.db.mappings import SORT_COLUMNS_DEBT
 from debt_api.db.models import Debt
 from debt_api.exceptions import DatabaseError
 from debt_api.labels import ResponseLabel
 from debt_api.services.models import DebtFilter, DebtModel, IncompleteDebtModel
+from debt_api.services.models.filtering import SortDirection
 
 
 def _get_debt_stmt(filter: DebtFilter):
@@ -24,6 +26,11 @@ def _get_debt_stmt(filter: DebtFilter):
     if filter.debtor_id is not None:
         stmt = stmt.where(Debt.debtor_id == filter.debtor_id)
 
+    if filter.sort_direction == SortDirection.DESC:
+        stmt = stmt.order_by(desc(SORT_COLUMNS_DEBT[filter.sort_by]))
+    else:
+        stmt = stmt.order_by(SORT_COLUMNS_DEBT[filter.sort_by])
+
     if filter.limit is not None:
         stmt = stmt.limit(filter.limit)
     if filter.offset is not None:
@@ -39,6 +46,8 @@ def db_query_debt(
     try:
         debts = session.scalars(stmt).all()
         if len(debts) == 0:
+            return None
+        elif len(debts) == 1:
             return DebtModel.model_validate(debts[0])
 
         return [DebtModel.model_validate(debt) for debt in debts]

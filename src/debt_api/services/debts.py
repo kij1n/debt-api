@@ -9,10 +9,13 @@ from debt_api.services.models import DebtFilter, DebtModel, IncompleteDebtModel
 from debt_api.services.models.filtering import DebtorFilter
 
 
-def get_debt(
-    filter: DebtFilter, session: Session
-) -> None | DebtModel | list[DebtModel]:
-    return db_query_debt(filter, session)
+def get_debt(filter: DebtFilter, session: Session) -> DebtModel | list[DebtModel]:
+    debt = db_query_debt(filter, session)
+
+    if debt is None:
+        raise ItemDoesNotExist(ResponseLabel.no_item_with_this_id)
+
+    return debt
 
 
 def add_debt(model: DebtModel, session: Session) -> None | DebtModel:
@@ -23,18 +26,17 @@ def add_debt(model: DebtModel, session: Session) -> None | DebtModel:
 
 
 def update_debt(model: IncompleteDebtModel, session: Session) -> DebtModel:
-    if db_query_debt(DebtFilter(id=model.id), session) is None:
-        raise InvalidFilter(
-            msg=ResponseLabel.no_item_with_this_id, status_code=status.HTTP_409_CONFLICT
-        )
+    db_query_debt(DebtFilter(id=model.id), session)
 
     return db_update_debt(model, session)
 
 
 def delete_debt(filter: DebtFilter, session: Session) -> None:
-    if db_query_debt(DebtFilter(id=filter.id), session) is None:
+    try:
+        db_query_debt(DebtFilter(id=filter.id), session)
+    except ItemDoesNotExist:
         raise InvalidFilter(
-            msg=ResponseLabel.no_item_with_this_id, status_code=status.HTTP_409_CONFLICT
+            ResponseLabel.no_item_with_this_id, status.HTTP_409_CONFLICT
         )
 
     return db_remove_debt(filter, session)
