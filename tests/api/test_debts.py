@@ -1,9 +1,3 @@
-# TODO
-# GET: filter, id
-# POST
-# PATCH
-# DELETE
-
 import datetime
 import random
 from decimal import Decimal
@@ -17,21 +11,30 @@ from debt_api.db.models import DebtDireciton
 from debt_api.labels import ResponseLabel
 from debt_api.services.models.debt import DebtModel
 from debt_api.services.models.debtor import DebtorModel
-from tests.helpers import assert_same, extract_many, extract_one
+from tests.helpers import assert_same, assert_same_debt, extract_many, extract_one
 
 
 def test_get_nonexistent_debt(client, cleanup):
     response = client.get("/api/debts/?id=1")
-    assert response.status_code == status.HTTP_200_OK
-    assert response.json() == ResponseTemplate(data=[]).model_dump()
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert (
+        response.json()
+        == ResponseTemplate(error=ResponseLabel.no_item_with_this_id).model_dump()
+    )
 
     response = client.get("/api/debts/?id=2&debtor_id=2")
-    assert response.status_code == status.HTTP_200_OK
-    assert response.json() == ResponseTemplate(data=[]).model_dump()
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert (
+        response.json()
+        == ResponseTemplate(error=ResponseLabel.no_item_with_this_id).model_dump()
+    )
 
     response = client.get("/api/debts/?id=1&amount_min=100")
-    assert response.status_code == status.HTTP_200_OK
-    assert response.json() == ResponseTemplate(data=[]).model_dump()
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert (
+        response.json()
+        == ResponseTemplate(error=ResponseLabel.no_item_with_this_id).model_dump()
+    )
 
 
 def _fake_debt(seed: int, debtor_id: int) -> DebtModel:
@@ -151,7 +154,7 @@ def _post_debt(client, count: int, debtor_id: int) -> None:
 
 
 @pytest.mark.slow
-def test_get_existing_debt_limit_and_pagination(client, cleanup):
+def test_limit(client, cleanup):
     debtor_id = _create_debtor(client)
     count = 400
     _post_debt(client, count, debtor_id)
@@ -175,16 +178,189 @@ def test_get_existing_debt_limit_and_pagination(client, cleanup):
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
+@pytest.mark.slow
+def test_pagination(client, cleanup):
+    debtor_id = _create_debtor(client)
+    count = 400
+
+    debt_descriptions = [f"Debt {i:03d}" for i in range(count)]
+
+    for name in debt_descriptions:
+        response = client.post(
+            "/api/debts/",
+            json=DebtModel(
+                description=name,
+                debtor_id=debtor_id,
+                amount=Decimal(50),
+                direction=DebtDireciton.LENT,
+            ).model_dump(mode="json"),
+        )
+        assert response.status_code == status.HTTP_201_CREATED
+
+    limit = 20
+
+    # test 1-20 (page 1)
+    response = client.get(f"/api/debts/?limit={limit}&p=1&sortBy=description")
+    assert response.status_code == status.HTTP_200_OK
+
+    debts = extract_many(response, DebtModel)
+    for orig_desc, debt in zip(debt_descriptions[0:20], debts, strict=True):
+        assert orig_desc == debt.description
+
+    # test 21-40 (page 2)
+    response = client.get(f"/api/debts/?limit={limit}&p=2&sortBy=description")
+    assert response.status_code == status.HTTP_200_OK
+
+    debts = extract_many(response, DebtModel)
+    for orig_desc, debt in zip(debt_descriptions[20:40], debts, strict=True):
+        assert orig_desc == debt.description
+
+    # test 201-220 (page 11)
+    response = client.get(f"/api/debts/?limit={limit}&p=11&sortBy=description")
+    assert response.status_code == status.HTTP_200_OK
+
+    debts = extract_many(response, DebtModel)
+    for orig_desc, debt in zip(debt_descriptions[200:220], debts, strict=True):
+        assert orig_desc == debt.description
+
+
 def test_delete_debt(client, cleanup):
     debtor_id = _create_debtor(client)
-    count = 30
+    count = 3
     _post_debt(client, count, debtor_id)
 
     response = client.delete("/api/debts/1")
     assert response.status_code == status.HTTP_204_NO_CONTENT
 
+    response = client.get("/api/debts/1")
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+
+    # check debt qty
     response = client.get(f"/api/debts/?debtorId={debtor_id}")
     assert response.status_code == status.HTTP_200_OK
 
     data = extract_many(response, DebtModel)
     assert len(data) == count - 1
+
+
+def test_sorting_by_date(client, cleanup):
+    debtor_id = _create_debtor(client)
+    f = faker.Faker()
+
+    fake_debts = [
+        DebtModel(
+            debtor_id=debtor_id,
+            amount=Decimal(f.random_number()),
+            description=f.sentence(nb_words=4),
+            direction=DebtDireciton.LENT,
+            date_added=datetime.date(2026, 12, i + 1),
+        )
+        for i in range(5)
+    ]
+    random.shuffle(fake_debts)
+
+    for debt in fake_debts:
+        response = client.post("/api/debts/", json=debt.model_dump(mode="json"))
+        assert response.status_code == status.HTTP_201_CREATED
+
+    # get latest
+    response = client.get(f"/api/debts/?debtorId={debtor_id}&sortBy=dateAdded")
+    assert response.status_code == status.HTTP_200_OK
+    debts = extract_many(response, DebtModel)
+
+    for orig, debt in zip(sorted(fake_debts, key=lambda x: x.date_added), debts):
+        assert_same_debt(orig, debt)
+
+    # get oldest
+    response = client.get(
+        f"/api/debts/?debtorId={debtor_id}&sortBy=dateAdded&sortDirection=desc"
+    )
+    assert response.status_code == status.HTTP_200_OK
+    debts = extract_many(response, DebtModel)
+
+    for orig, debt in zip(
+        sorted(fake_debts, key=lambda x: x.date_added, reverse=True), debts
+    ):
+        assert_same_debt(orig, debt)
+
+
+def test_sorting_by_description(client, cleanup):
+    debtor_id = _create_debtor(client)
+    f = faker.Faker()
+
+    debts = [
+        DebtModel(
+            debtor_id=debtor_id,
+            amount=Decimal(f.random_number()),
+            description=f"Debt {i}",
+            direction=DebtDireciton.LENT,
+        )
+        for i in range(5)
+    ]
+    random.shuffle(debts)
+
+    for debt in debts:
+        response = client.post("/api/debts/", json=debt.model_dump(mode="json"))
+        assert response.status_code == status.HTTP_201_CREATED
+
+    response = client.get(f"/api/debts/?debtorId={debtor_id}&sortBy=description")
+    assert response.status_code == status.HTTP_200_OK
+
+    response_debts = extract_many(response, DebtModel)
+    for orig, debt in zip(
+        sorted(debts, key=lambda x: x.description), response_debts, strict=True
+    ):
+        assert_same_debt(orig, debt)
+
+    response = client.get(
+        f"/api/debts/?debtorId={debtor_id}&sortBy=description&sortDirection=desc"
+    )
+    assert response.status_code == status.HTTP_200_OK
+
+    response_debts = extract_many(response, DebtModel)
+    for orig, debt in zip(
+        sorted(debts, key=lambda x: x.description, reverse=True),
+        response_debts,
+        strict=True,
+    ):
+        assert_same_debt(orig, debt)
+
+
+def test_sorting_by_amount(client, cleanup):
+    debtor_id = _create_debtor(client)
+
+    f = faker.Faker()
+    debts = [
+        DebtModel(
+            debtor_id=debtor_id,
+            amount=Decimal(i),
+            description=f.sentence(nb_words=5),
+            direction=DebtDireciton.LENT,
+        )
+        for i in range(5)
+    ]
+    random.shuffle(debts)
+
+    for debt in debts:
+        response = client.post("/api/debts/", json=debt.model_dump(mode="json"))
+        assert response.status_code == status.HTTP_201_CREATED
+
+    response = client.get(f"/api/debts/?debtorId={debtor_id}&sortBy=amount")
+    assert response.status_code == status.HTTP_200_OK
+
+    response_debts = extract_many(response, DebtModel)
+    for orig, debt in zip(
+        sorted(debts, key=lambda x: x.amount), response_debts, strict=True
+    ):
+        assert_same_debt(orig, debt)
+
+    response = client.get(
+        f"/api/debts/?debtorId={debtor_id}&sortBy=amount&sortDirection=desc"
+    )
+    assert response.status_code == status.HTTP_200_OK
+
+    response_debts = extract_many(response, DebtModel)
+    for orig, debt in zip(
+        sorted(debts, key=lambda x: x.amount, reverse=True), response_debts, strict=True
+    ):
+        assert_same_debt(orig, debt)

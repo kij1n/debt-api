@@ -1,11 +1,13 @@
-from sqlalchemy import Select, select
+from sqlalchemy import Select, desc, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from debt_api.db.mappings import SORT_COLUMNS_DEBTOR
 from debt_api.db.models import Debtor
 from debt_api.exceptions import DatabaseError
 from debt_api.labels import ResponseLabel
 from debt_api.services.models import DebtorFilter, DebtorModel, IncompleteDebtorModel
+from debt_api.services.models.filtering import SortDirection
 
 
 def _prepare_get_stmt(session: Session, filter: DebtorFilter) -> Select:
@@ -13,15 +15,17 @@ def _prepare_get_stmt(session: Session, filter: DebtorFilter) -> Select:
 
     if filter.date_from is not None:
         stmt = stmt.where(Debtor.date_added >= filter.date_from)
-
     if filter.date_to is not None:
         stmt = stmt.where(Debtor.date_added <= filter.date_to)
-
     if filter.limit is not None:
         stmt = stmt.limit(filter.limit)
-
     if filter.offset is not None:
         stmt = stmt.offset(filter.offset)
+
+    if filter.sort_direction == SortDirection.DESC:
+        stmt = stmt.order_by(desc(SORT_COLUMNS_DEBTOR[filter.sort_by]))
+    else:
+        stmt = stmt.order_by(SORT_COLUMNS_DEBTOR[filter.sort_by])
 
     return stmt
 
@@ -52,9 +56,17 @@ def db_query_debtor(
         return DebtorModel.model_validate(debtor) if debtor else None
 
     stmt = _prepare_get_stmt(session, filter)
-    return [
-        DebtorModel.model_validate(debtor) for debtor in session.scalars(stmt).all()
-    ]
+    try:
+        debtors = session.scalars(stmt).all()
+
+        if len(debtors) == 1:
+            return DebtorModel.model_validate(debtors[0])
+
+        return [
+            DebtorModel.model_validate(debtor) for debtor in session.scalars(stmt).all()
+        ]
+    except SQLAlchemyError:
+        raise DatabaseError(msg=ResponseLabel.db_error)
 
 
 def db_add_debtor(model: DebtorModel, session: Session) -> DebtorModel | None:
