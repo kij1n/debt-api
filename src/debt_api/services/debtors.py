@@ -10,7 +10,8 @@ from debt_api.services.models import DebtorFilter, DebtorModel, IncompleteDebtor
 def get_debtor(
     filter: DebtorFilter, session: Session
 ) -> None | DebtorModel | list[DebtorModel]:
-    return db_query_debtor(filter, session)
+    debtor = db_query_debtor(filter, session)
+    return debtor
 
 
 def add_debtor(model: DebtorModel, session: Session) -> DebtorModel | None:
