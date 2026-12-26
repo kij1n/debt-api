@@ -52,19 +52,19 @@ def db_query_debtor(
 ) -> None | DebtorModel | list[DebtorModel]:
     if filter.id is not None or filter.name is not None:
         stmt = _prepare_exclusive_get_stmt(session, filter)
-        debtor = session.scalars(stmt).first()
+        debtor = session.scalars(stmt).one_or_none()
         return DebtorModel.model_validate(debtor) if debtor else None
 
     stmt = _prepare_get_stmt(session, filter)
     try:
         debtors = session.scalars(stmt).all()
 
-        if len(debtors) == 1:
+        if len(debtors) == 0:
+            return None
+        elif len(debtors) == 1:
             return DebtorModel.model_validate(debtors[0])
 
-        return [
-            DebtorModel.model_validate(debtor) for debtor in session.scalars(stmt).all()
-        ]
+        return [DebtorModel.model_validate(debtor) for debtor in debtors]
     except SQLAlchemyError:
         raise DatabaseError(msg=ResponseLabel.db_error)
 
