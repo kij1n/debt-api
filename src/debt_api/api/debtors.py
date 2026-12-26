@@ -15,7 +15,7 @@ router = APIRouter()
 def api_get_debtor(
     filter: Annotated[DebtorFilter, Query()],
     session: Annotated[Session, Depends(get_session)],
-) -> ResponseTemplate:
+) -> ResponseTemplate[DebtorModel | list[DebtorModel]]:
     data = get_debtor(filter, session)
     return ResponseTemplate(data=data)
 
@@ -27,7 +27,7 @@ def api_add_debtor(
     body: Annotated[DebtorModel, Body()],
     session: Annotated[Session, Depends(get_session)],
     response: Response,
-) -> ResponseTemplate:
+) -> ResponseTemplate[DebtorModel]:
     data = add_debtor(model=body, session=session)
     return ResponseTemplate(data=data)
 
@@ -35,7 +35,7 @@ def api_add_debtor(
 @router.get("/api/debtor/{id}", response_model=ResponseTemplate)
 def api_get_debtor_by_id(
     id: int, session: Annotated[Session, Depends(get_session)]
-) -> ResponseTemplate:
+) -> ResponseTemplate[DebtorModel | list[DebtorModel]]:
     data = get_debtor(DebtorFilter(id=id), session)
     return ResponseTemplate(data=data)
 
@@ -45,7 +45,7 @@ def api_update_debtor_by_id(
     id: int,
     body: Annotated[IncompleteDebtorModel, Body()],
     session: Annotated[Session, Depends(get_session)],
-) -> ResponseTemplate:
+) -> ResponseTemplate[DebtorModel]:
     body.id = id
     data = update_debtor(body, session)
     return ResponseTemplate(data=data)
