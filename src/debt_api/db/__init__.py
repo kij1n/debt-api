@@ -25,8 +25,9 @@ url = URL.create(
 )
 
 engine = create_engine(url)
+SessionLocal = sessionmaker(engine)
 
 
 def get_session():
-    Session = sessionmaker(engine)
-    return Session()
+    with SessionLocal() as session:
+        yield session

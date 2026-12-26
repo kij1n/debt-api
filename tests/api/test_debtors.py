@@ -31,11 +31,17 @@ def _response(
 
 
 def test_get_nonexistent_debtor(client, cleanup):
-    response = _response(client, "get", name="test1")
-    assert response.json() == ResponseTemplate().model_dump()
+    response = _response(client, "get", status.HTTP_404_NOT_FOUND, name="test1")
+    assert (
+        response.json()
+        == ResponseTemplate(error=ResponseLabel.no_item_with_this_id).model_dump()
+    )
 
-    response = _response(client, "get", name="test2", id=2)
-    assert response.json() == ResponseTemplate().model_dump()
+    response = _response(client, "get", status.HTTP_404_NOT_FOUND, name="test2", id=2)
+    assert (
+        response.json()
+        == ResponseTemplate(error=ResponseLabel.no_item_with_this_id).model_dump()
+    )
 
 
 def _get_random_debtor(seed) -> DebtorModel:
