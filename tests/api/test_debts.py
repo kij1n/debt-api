@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 
 from debt_api.api.template import ResponseTemplate
-from debt_api.db.models import DebtDireciton
+from debt_api.db.models import DebtDirection
 from debt_api.labels import ResponseLabel
 from debt_api.services.models.debt import DebtModel
 from debt_api.services.models.debtor import DebtorModel
@@ -60,7 +60,7 @@ def _fake_debt(seed: int, debtor_id: int) -> DebtModel:
         debtor_id=debtor_id,
         amount=random.randint(1, 1000),
         description=f.sentence(nb_words=random.randint(1, 10)),
-        direction=random.choice([DebtDireciton.LENT, DebtDireciton.BORROWED]),
+        direction=random.choice([DebtDirection.LENT, DebtDirection.BORROWED]),
     )
 
 
@@ -212,7 +212,7 @@ def test_pagination(client, cleanup):
                 description=name,
                 debtor_id=debtor_id,
                 amount=Decimal(50),
-                direction=DebtDireciton.LENT,
+                direction=DebtDirection.LENT,
             ).model_dump(mode="json"),
         )
 
@@ -265,7 +265,7 @@ def test_sorting_by_date(client, cleanup):
             debtor_id=debtor_id,
             amount=Decimal(f.random_number()),
             description=f.sentence(nb_words=4),
-            direction=DebtDireciton.LENT,
+            direction=DebtDirection.LENT,
             date_added=datetime.date(2026, 12, i + 1),
         )
         for i in range(5)
@@ -305,7 +305,7 @@ def test_sorting_by_description(client, cleanup):
             debtor_id=debtor_id,
             amount=Decimal(f.random_number()),
             description=f"Debt {i}",
-            direction=DebtDireciton.LENT,
+            direction=DebtDirection.LENT,
         )
         for i in range(5)
     ]
@@ -346,7 +346,7 @@ def test_sorting_by_amount(client, cleanup):
             debtor_id=debtor_id,
             amount=Decimal(i),
             description=f.sentence(nb_words=5),
-            direction=DebtDireciton.LENT,
+            direction=DebtDirection.LENT,
         )
         for i in range(5)
     ]
