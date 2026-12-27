@@ -15,6 +15,11 @@ class DebtDirection(StrEnum):
     BORROWED = "borrowed"
 
 
+class PaymentDirection(StrEnum):
+    DEBTOR_RETURN = "debtor_return"
+    OWNER_RETURN = "owner_return"
+
+
 class Debt(Base):
     __tablename__ = "debt"
 
@@ -35,9 +40,10 @@ class Payment(Base):
     __tablename__ = "payment"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    debtor_id: Mapped[int] = mapped_column(ForeignKey("debtor.id"))
+    debtor_id: Mapped[int] = mapped_column(ForeignKey("debtor.id"))  # owner id is 0
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     description: Mapped[str] = mapped_column(String(300))
+    direction: Mapped[PaymentDirection]
     date_added: Mapped[date] = mapped_column(
         default=lambda: datetime.now(tz=UTC).date()
     )
