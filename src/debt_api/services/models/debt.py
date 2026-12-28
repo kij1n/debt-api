@@ -11,7 +11,7 @@ class DebtModel(BaseConfig):
     id: int | None = None
     # batch_id: int | None = None
     debtor_id: int
-    amount: Decimal = Field(ge=0)
+    amount: Decimal = Field(gt=0)
     description: str = Field(max_length=300)
     direction: DebtDirection
     date_added: date | None = None
