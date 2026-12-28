@@ -21,7 +21,7 @@ class DebtModel(BaseConfig):
 class IncompleteDebtModel(BaseConfig):
     id: int | None = None
     batch_id: int | None = None
-    debtor_name: int
+    debtor_id: int
     amount: Decimal | None = Field(None, ge=0)
     description: str | None = Field(default=None, max_length=300)
     direction: DebtDirection | None = None
