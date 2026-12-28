@@ -344,7 +344,7 @@ def test_sorting_by_amount(client, cleanup):
     debts = [
         DebtModel(
             debtor_id=debtor_id,
-            amount=Decimal(i),
+            amount=Decimal(i + 1),
             description=f.sentence(nb_words=5),
             direction=DebtDirection.LENT,
         )
