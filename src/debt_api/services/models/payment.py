@@ -3,20 +3,27 @@ from decimal import Decimal
 
 from pydantic import Field
 
+from debt_api.db.models import PaymentDirection
 from debt_api.services.models.base_config import BaseConfig
 
 
-class PaymentModel(BaseConfig):
-    id: int
-    debtor_id: int
-    amount: Decimal = Field(ge=0)
-    description: str
+class PaymentRead(BaseConfig):
+    id: int = Field(gt=0)
+    debtor_id: int = Field(gt=0)
+    amount: Decimal = Field(gt=0)
+    direction: PaymentDirection
+    description: str = Field(max_length=300)
     date_added: date
 
 
-class IncompletePaymentModel(BaseConfig):
-    id: int | None = None
-    debtor_id: int | None = None
-    amount: Decimal | None = Field(None, ge=0)
-    description: str | None = None
+class PaymentCreate(BaseConfig):
+    debtor_id: int
+    amount: Decimal = Field(gt=0)
+    direction: PaymentDirection
+    description: str = Field(max_length=300)
+    date_added: date | None = None
+
+
+class PaymentUpdate(BaseConfig):
+    description: str | None = Field(default=None, max_length=300)
     date_added: date | None = None
