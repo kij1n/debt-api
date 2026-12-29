@@ -3,7 +3,7 @@ from debt_api.services.models.allocation import (
     IncompleteAllocationModel,
 )
 from debt_api.services.models.debt import DebtCreate, DebtRead, DebtUpdate
-from debt_api.services.models.debtor import DebtorModel, IncompleteDebtorModel
+from debt_api.services.models.debtor import DebtorCreate, DebtorRead, DebtorUpdate
 from debt_api.services.models.filtering import (
     AmountRange,
     DateRange,
@@ -15,9 +15,7 @@ from debt_api.services.models.filtering import (
 
 _all__ = [
     AllocationModel,
-    IncompleteDebtorModel,
     IncompleteAllocationModel,
-    DebtorModel,
     AmountRange,
     DateRange,
     DebtFilter,
@@ -27,4 +25,7 @@ _all__ = [
     DebtRead,
     DebtCreate,
     DebtUpdate,
+    DebtorRead,
+    DebtorUpdate,
+    DebtorCreate,
 ]
