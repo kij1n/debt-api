@@ -1,4 +1,4 @@
-from sqlalchemy import Select, desc, select
+from sqlalchemy import Select, desc, inspect, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -6,7 +6,7 @@ from debt_api.db.mappings import SORT_COLUMNS_DEBTOR
 from debt_api.db.models import Debtor
 from debt_api.exceptions import DatabaseError
 from debt_api.labels import ResponseLabel
-from debt_api.services.models import DebtorFilter, DebtorModel, IncompleteDebtorModel
+from debt_api.services.models import DebtorFilter
 from debt_api.services.models.filtering import SortDirection
 
 
@@ -49,11 +49,10 @@ def _prepare_exclusive_get_stmt(
 
 def db_query_debtor(
     filter: DebtorFilter, session: Session
-) -> None | DebtorModel | list[DebtorModel]:
+) -> None | Debtor | list[Debtor]:
     if filter.id is not None or filter.name is not None:
         stmt = _prepare_exclusive_get_stmt(session, filter)
-        debtor = session.scalars(stmt).one_or_none()
-        return DebtorModel.model_validate(debtor) if debtor else None
+        return session.scalars(stmt).one_or_none()
 
     stmt = _prepare_get_stmt(session, filter)
     try:
@@ -62,15 +61,14 @@ def db_query_debtor(
         if len(debtors) == 0:
             return None
         elif len(debtors) == 1:
-            return DebtorModel.model_validate(debtors[0])
+            return debtors[0]
 
-        return [DebtorModel.model_validate(debtor) for debtor in debtors]
+        return list(debtors)
     except SQLAlchemyError:
         raise DatabaseError(msg=ResponseLabel.db_error)
 
 
-def db_add_debtor(model: DebtorModel, session: Session) -> DebtorModel | None:
-    debtor = Debtor(**model.model_dump(exclude_none=True, by_alias=False))
+def db_add_debtor(debtor: Debtor, session: Session) -> Debtor | None:
     try:
         session.add(debtor)
         session.commit()
@@ -78,25 +76,27 @@ def db_add_debtor(model: DebtorModel, session: Session) -> DebtorModel | None:
     except SQLAlchemyError:
         raise DatabaseError(msg=ResponseLabel.db_error)
 
-    return DebtorModel.model_validate(debtor, extra="ignore")
+    return debtor
 
 
-def db_update_debtor(
-    model: IncompleteDebtorModel, session: Session
-) -> DebtorModel | None:
+def db_update_debtor(model: Debtor, session: Session) -> Debtor | None:
     try:
         stmt = _prepare_exclusive_get_stmt(
             session, DebtorFilter(id=model.id), wait_for_update=True
         )
         debtor: Debtor = session.scalars(stmt).one()
 
-        for name, val in vars(model).items():
-            if val is not None and hasattr(debtor, name):
-                setattr(debtor, name, val)
+        for attr in inspect(debtor).attrs:
+            if attr.key == "id":
+                continue
+            val = getattr(model, attr.key)
+            if val is not None:
+                setattr(debtor, attr.key, val)
 
         session.commit()
+        session.refresh(debtor)
 
-        return DebtorModel.model_validate(debtor)
+        return debtor
 
     except SQLAlchemyError:
         raise DatabaseError(msg=ResponseLabel.db_error)
