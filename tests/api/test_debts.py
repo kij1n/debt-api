@@ -13,7 +13,7 @@ from debt_api.api.template import ResponseTemplate
 from debt_api.db.models import DebtDirection
 from debt_api.labels import ResponseLabel
 from debt_api.services.models.debt import DebtCreate, DebtRead, DebtUpdate
-from debt_api.services.models.debtor import DebtorModel
+from debt_api.services.models.debtor import DebtorCreate, DebtorRead
 from tests.helpers import assert_same, assert_same_debt, extract_many, extract_one
 
 API_URL = "/api/debts/"
@@ -64,10 +64,10 @@ def _fake_debt(seed: int, debtor_id: int) -> DebtCreate:
     )
 
 
-def _fake_debtor(seed: int) -> DebtorModel:
+def _fake_debtor(seed: int) -> DebtorCreate:
     faker.Faker.seed(seed)
     f = faker.Faker(["pl_PL"])
-    return DebtorModel(name=f.name())
+    return DebtorCreate(name=f.name())
 
 
 def test_add_debt_with_nonexistend_debtor(client, cleanup):
@@ -84,7 +84,7 @@ def _create_debtor(client) -> int:
     response = client.post("/api/debtor/", json=fake_debtor)
     assert response.status_code == status.HTTP_201_CREATED
 
-    data = extract_one(response, DebtorModel)
+    data = extract_one(response, DebtorRead)
 
     if data.id is None:
         raise ValueError("ID nie może być 'None'")

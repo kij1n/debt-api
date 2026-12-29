@@ -1,12 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Query, Response, status
+from fastapi import APIRouter, Body, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from debt_api.api.template import ResponseTemplate
 from debt_api.db import get_session
 from debt_api.services.debtors import add_debtor, get_debtor, update_debtor
-from debt_api.services.models import DebtorFilter, DebtorModel, IncompleteDebtorModel
+from debt_api.services.models import DebtorFilter
+from debt_api.services.models.debtor import DebtorCreate, DebtorRead, DebtorUpdate
 
 router = APIRouter()
 
@@ -15,7 +16,7 @@ router = APIRouter()
 def api_get_debtor(
     filter: Annotated[DebtorFilter, Query()],
     session: Annotated[Session, Depends(get_session)],
-) -> ResponseTemplate[DebtorModel | list[DebtorModel]]:
+) -> ResponseTemplate[DebtorRead | list[DebtorRead]]:
     data = get_debtor(filter, session)
     return ResponseTemplate(data=data)
 
@@ -24,10 +25,9 @@ def api_get_debtor(
     "/api/debtor/", response_model=ResponseTemplate, status_code=status.HTTP_201_CREATED
 )
 def api_add_debtor(
-    body: Annotated[DebtorModel, Body()],
+    body: Annotated[DebtorCreate, Body()],
     session: Annotated[Session, Depends(get_session)],
-    response: Response,
-) -> ResponseTemplate[DebtorModel]:
+) -> ResponseTemplate[DebtorRead]:
     data = add_debtor(model=body, session=session)
     return ResponseTemplate(data=data)
 
@@ -35,7 +35,7 @@ def api_add_debtor(
 @router.get("/api/debtor/{id}", response_model=ResponseTemplate)
 def api_get_debtor_by_id(
     id: int, session: Annotated[Session, Depends(get_session)]
-) -> ResponseTemplate[DebtorModel | list[DebtorModel]]:
+) -> ResponseTemplate[DebtorRead | list[DebtorRead]]:
     data = get_debtor(DebtorFilter(id=id), session)
     return ResponseTemplate(data=data)
 
@@ -43,9 +43,9 @@ def api_get_debtor_by_id(
 @router.patch("/api/debtor/{id}", response_model=ResponseTemplate)
 def api_update_debtor_by_id(
     id: int,
-    body: Annotated[IncompleteDebtorModel, Body()],
+    body: Annotated[DebtorUpdate, Body()],
     session: Annotated[Session, Depends(get_session)],
-) -> ResponseTemplate[DebtorModel]:
+) -> ResponseTemplate[DebtorRead]:
     body.id = id
     data = update_debtor(body, session)
     return ResponseTemplate(data=data)

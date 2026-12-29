@@ -10,7 +10,7 @@ from httpx2 import Response
 
 from debt_api.api.template import ResponseTemplate
 from debt_api.labels import ResponseLabel
-from debt_api.services.models.debtor import DebtorModel
+from debt_api.services.models.debtor import DebtorCreate, DebtorRead
 from tests.helpers import assert_same, assert_same_debtor, extract_many, extract_one
 
 API_URL = "/api/debtor/"
@@ -44,10 +44,10 @@ def test_get_nonexistent_debtor(client, cleanup):
     )
 
 
-def _get_random_debtor(seed) -> DebtorModel:
+def _get_random_debtor(seed) -> DebtorCreate:
     f = faker.Faker(["pl_PL"])
     f.seed_instance = seed
-    return DebtorModel(name=f.name())
+    return DebtorCreate(name=f.name())
 
 
 def test_add_debtor(client, cleanup):
@@ -59,7 +59,7 @@ def test_add_debtor(client, cleanup):
         json=fake_debtor.model_dump(mode="json"),
     )
 
-    data = extract_one(response, DebtorModel)
+    data = extract_one(response, DebtorRead)
 
     assert data.name == fake_debtor.name
     assert isinstance(data.id, int)
@@ -102,10 +102,10 @@ def test_get_existing_debtor_by_id(client, cleanup):
         json=fake_debtor.model_dump(mode="json"),
     )
 
-    id = extract_one(response, DebtorModel).id
+    id = extract_one(response, DebtorRead).id
     get_response = _response(client, "get", path=str(id))
 
-    assert_same(get_response, fake_debtor, DebtorModel)
+    assert_same(get_response, fake_debtor, DebtorRead)
 
 
 def test_get_existsing_debtor_by_filter(client, cleanup):
@@ -120,37 +120,37 @@ def test_get_existsing_debtor_by_filter(client, cleanup):
     )
 
     # test id
-    id = extract_one(response, DebtorModel).id
+    id = extract_one(response, DebtorRead).id
     get_response = _response(client, "get", id=id)
-    assert_same(get_response, fake_debtor, DebtorModel)
+    assert_same(get_response, fake_debtor, DebtorRead)
 
     # test name
     name = fake_debtor.name
     get_response = _response(client, "get", name=name)
-    assert_same(get_response, fake_debtor, DebtorModel)
+    assert_same(get_response, fake_debtor, DebtorRead)
 
     # test date range
     today = datetime.datetime.now(tz=datetime.UTC).date()
     get_response = _response(client, "get", dateFrom=today)
-    assert_same(get_response, fake_debtor, DebtorModel)
+    assert_same(get_response, fake_debtor, DebtorRead)
 
     get_response = _response(client, "get", dateTo=today)
-    assert_same(get_response, fake_debtor, DebtorModel)
+    assert_same(get_response, fake_debtor, DebtorRead)
 
     get_response = _response(client, "get", dateFrom=today, dateTo=today)
-    assert_same(get_response, fake_debtor, DebtorModel)
+    assert_same(get_response, fake_debtor, DebtorRead)
 
     # test all
     get_response = _response(client, "get", dateFrom=today, date_to=today, name=name)
-    assert_same(get_response, fake_debtor, DebtorModel)
+    assert_same(get_response, fake_debtor, DebtorRead)
 
     get_response = _response(client, "get", date_from=today, dateTo=today, id=id)
-    assert_same(get_response, fake_debtor, DebtorModel)
+    assert_same(get_response, fake_debtor, DebtorRead)
 
     get_response = _response(
         client, "get", dateFrom=today, dateTo=today, id=id, name=name
     )
-    assert_same(get_response, fake_debtor, DebtorModel)
+    assert_same(get_response, fake_debtor, DebtorRead)
 
 
 def _post_debtor(client, count: int = 1):
@@ -199,7 +199,7 @@ def test_pagination(client, cleanup):
             client,
             "post",
             status.HTTP_201_CREATED,
-            json=DebtorModel(name=name).model_dump(mode="json"),
+            json=DebtorCreate(name=name).model_dump(mode="json"),
         )
 
     limit = 20
@@ -207,21 +207,21 @@ def test_pagination(client, cleanup):
     # test 1-20 (page 1)
     response = _response(client, "get", limit=limit, p=1, sortBy="name")
 
-    debtors = extract_many(response, DebtorModel)
+    debtors = extract_many(response, DebtorRead)
     for orig_name, debtor in zip(debtor_names[0:20], debtors, strict=True):
         assert orig_name == debtor.name
 
     # test 21-40 (page 2)
     response = _response(client, "get", limit=limit, p=2, sortBy="name")
 
-    debtors = extract_many(response, DebtorModel)
+    debtors = extract_many(response, DebtorRead)
     for orig_name, debtor in zip(debtor_names[20:40], debtors, strict=True):
         assert orig_name == debtor.name
 
     # test 201-220 (page 11)
     response = _response(client, "get", limit=limit, p=11, sortBy="name")
 
-    debtors = extract_many(response, DebtorModel)
+    debtors = extract_many(response, DebtorRead)
     for orig_name, debtor in zip(debtor_names[200:220], debtors, strict=True):
         assert orig_name == debtor.name
 
@@ -237,14 +237,14 @@ def test_update_debtor_info(client, cleanup):
         json=fake_debtor.model_dump(mode="json"),
     )
 
-    id = extract_one(response, DebtorModel).id
+    id = extract_one(response, DebtorRead).id
 
     new_debtor = _get_random_debtor(seed=2)
     _response(client, "patch", path=str(id), json=new_debtor.model_dump(mode="json"))
 
     # get_response = client.get(f"/api/debtor/{id}")
     get_response = _response(client, "get", path=str(id))
-    assert_same(get_response, new_debtor, DebtorModel)
+    assert_same(get_response, new_debtor, DebtorRead)
 
 
 def test_update_nonexisting_debtor_info(client, cleanup):
@@ -262,7 +262,7 @@ def test_sorting_by_date(client, cleanup):
     f = faker.Faker(["pl_PL"])
 
     fake_debtors = [
-        DebtorModel(name=f.name(), date_added=datetime.date(2026, 12, i + 1))
+        DebtorCreate(name=f.name(), date_added=datetime.date(2026, 12, i + 1))
         for i in range(5)
     ]
     random.shuffle(fake_debtors)
@@ -275,7 +275,7 @@ def test_sorting_by_date(client, cleanup):
     # get latest
     response = _response(client, "get", sortBy="dateAdded", sortDirection="descending")
 
-    data = extract_many(response, DebtorModel)
+    data = extract_many(response, DebtorRead)
     for orig, debtor in zip(
         sorted(fake_debtors, key=lambda x: x.date_added, reverse=True), data
     ):
@@ -284,13 +284,13 @@ def test_sorting_by_date(client, cleanup):
     # get oldest
     response = _response(client, "get", sortBy="dateAdded", sortDirection="asc")
 
-    data = extract_many(response, DebtorModel)
+    data = extract_many(response, DebtorRead)
     for orig, debtor in zip(sorted(fake_debtors, key=lambda x: x.date_added), data):
         assert_same_debtor(orig, debtor)
 
 
 def test_sorting_by_name(client, cleanup):
-    fake_debtors = [DebtorModel(name=f"Debtor {i}") for i in range(5)]
+    fake_debtors = [DebtorCreate(name=f"Debtor {i}") for i in range(5)]
     random.shuffle(fake_debtors)
 
     for fake in fake_debtors:
@@ -301,7 +301,7 @@ def test_sorting_by_name(client, cleanup):
     # get first
     response = _response(client, "get", sortBy="name", sortDirection="ascending")
 
-    debtors = extract_many(response, DebtorModel)
+    debtors = extract_many(response, DebtorRead)
     for orig, debtor in zip(
         sorted(fake_debtors, key=lambda x: x.name), debtors, strict=True
     ):
@@ -310,7 +310,7 @@ def test_sorting_by_name(client, cleanup):
     # get last
     response = _response(client, "get", sortBy="name", sortDirection="desc")
 
-    debtors = extract_many(response, DebtorModel)
+    debtors = extract_many(response, DebtorRead)
     for orig, debtor in zip(
         sorted(fake_debtors, key=lambda x: x.name, reverse=True), debtors, strict=True
     ):
