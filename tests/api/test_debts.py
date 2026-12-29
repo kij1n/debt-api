@@ -12,7 +12,7 @@ from httpx2 import Response
 from debt_api.api.template import ResponseTemplate
 from debt_api.db.models import DebtDirection
 from debt_api.labels import ResponseLabel
-from debt_api.services.models.debt import DebtModel
+from debt_api.services.models.debt import DebtCreate, DebtRead, DebtUpdate
 from debt_api.services.models.debtor import DebtorModel
 from tests.helpers import assert_same, assert_same_debt, extract_many, extract_one
 
@@ -53,10 +53,10 @@ def test_get_nonexistent_debt(client, cleanup):
     )
 
 
-def _fake_debt(seed: int, debtor_id: int) -> DebtModel:
+def _fake_debt(seed: int, debtor_id: int) -> DebtCreate:
     faker.Faker.seed(seed)
     f = faker.Faker(["pl_PL"])
-    return DebtModel(
+    return DebtCreate(
         debtor_id=debtor_id,
         amount=random.randint(1, 1000),
         description=f.sentence(nb_words=random.randint(1, 10)),
@@ -99,9 +99,9 @@ def test_add_debt(client, cleanup):
         client, "post", status.HTTP_201_CREATED, json=fake_debt.model_dump(mode="json")
     )
 
-    assert_same(response, fake_debt, DebtModel)
+    assert_same(response, fake_debt, DebtCreate)
 
-    data = extract_one(response, DebtModel)
+    data = extract_one(response, DebtRead)
     added = datetime.datetime.fromisoformat(str(data.date_added)).date()
     assert added == datetime.datetime.now(tz=datetime.UTC).date()
 
@@ -113,11 +113,11 @@ def test_get_debt_by_id(client, cleanup):
         client, "post", status.HTTP_201_CREATED, json=fake_debt.model_dump(mode="json")
     )
 
-    id = extract_one(response, DebtModel).id
+    id = extract_one(response, DebtRead).id
 
     response = _response(client, "get", path=str(id))
     assert not isinstance(response.json()["data"], list)
-    assert_same(response, fake_debt, DebtModel)
+    assert_same(response, fake_debt, DebtRead)
 
 
 def test_get_debt_by_filter(client, cleanup):
@@ -131,29 +131,29 @@ def test_get_debt_by_filter(client, cleanup):
 
     # Debtor id
     response = _response(client, "get", debtor_id=debtor_id)
-    assert_same(response, fake_debt, DebtModel)
+    assert_same(response, fake_debt, DebtRead)
 
     # Date range
     today = datetime.datetime.now(tz=datetime.UTC).date()
 
     response = _response(client, "get", date_to=today)
-    assert_same(response, fake_debt, DebtModel)
+    assert_same(response, fake_debt, DebtRead)
 
     response = _response(client, "get", date_from=today)
-    assert_same(response, fake_debt, DebtModel)
+    assert_same(response, fake_debt, DebtRead)
 
     response = _response(client, "get", date_to=today, date_from=today)
-    assert_same(response, fake_debt, DebtModel)
+    assert_same(response, fake_debt, DebtRead)
 
     # Amount
     response = _response(client, "get", amount_min=amount)
-    assert_same(response, fake_debt, DebtModel)
+    assert_same(response, fake_debt, DebtRead)
 
     response = _response(client, "get", amount_max=amount)
-    assert_same(response, fake_debt, DebtModel)
+    assert_same(response, fake_debt, DebtRead)
 
     response = _response(client, "get", amount_min=amount, amount_max=amount)
-    assert_same(response, fake_debt, DebtModel)
+    assert_same(response, fake_debt, DebtRead)
 
 
 def _post_debt(client, count: int, debtor_id: int) -> None:
@@ -165,6 +165,25 @@ def _post_debt(client, count: int, debtor_id: int) -> None:
             status.HTTP_201_CREATED,
             json=fake_debt.model_dump(mode="json"),
         )
+
+
+def test_debt_update(client, cleanup):
+    debtor_id = _create_debtor(client)
+
+    fake = _fake_debt(1, debtor_id)
+    fake.amount = Decimal(100)
+
+    response = _response(
+        client, "post", status.HTTP_201_CREATED, json=fake.model_dump(mode="json")
+    )
+    orig = extract_one(response, DebtRead)
+
+    update = DebtUpdate(amount=Decimal(200))
+    response = _response(
+        client, "patch", path=str(orig.id), json=update.model_dump(mode="json")
+    )
+    updated = extract_one(response, DebtRead)
+    assert updated == orig.model_copy(update={"amount": Decimal(200)})
 
 
 @pytest.mark.slow
@@ -208,7 +227,7 @@ def test_pagination(client, cleanup):
             client,
             "post",
             status.HTTP_201_CREATED,
-            json=DebtModel(
+            json=DebtCreate(
                 description=name,
                 debtor_id=debtor_id,
                 amount=Decimal(50),
@@ -221,21 +240,21 @@ def test_pagination(client, cleanup):
     # test 1-20 (page 1)
     response = _response(client, "get", limit=limit, p=1, sortBy="description")
 
-    debts = extract_many(response, DebtModel)
+    debts = extract_many(response, DebtRead)
     for orig_desc, debt in zip(debt_descriptions[0:20], debts, strict=True):
         assert orig_desc == debt.description
 
     # test 21-40 (page 2)
     response = _response(client, "get", limit=limit, p=2, sortBy="description")
 
-    debts = extract_many(response, DebtModel)
+    debts = extract_many(response, DebtRead)
     for orig_desc, debt in zip(debt_descriptions[20:40], debts, strict=True):
         assert orig_desc == debt.description
 
     # test 201-220 (page 11)
     response = _response(client, "get", limit=limit, p=11, sortBy="description")
 
-    debts = extract_many(response, DebtModel)
+    debts = extract_many(response, DebtRead)
     for orig_desc, debt in zip(debt_descriptions[200:220], debts, strict=True):
         assert orig_desc == debt.description
 
@@ -252,7 +271,7 @@ def test_delete_debt(client, cleanup):
     # check debt qty
     response = _response(client, "get", debtorId=debtor_id)
 
-    data = extract_many(response, DebtModel)
+    data = extract_many(response, DebtRead)
     assert len(data) == count - 1
 
 
@@ -261,9 +280,9 @@ def test_sorting_by_date(client, cleanup):
     f = faker.Faker()
 
     fake_debts = [
-        DebtModel(
+        DebtCreate(
             debtor_id=debtor_id,
-            amount=Decimal(f.random_number()),
+            amount=Decimal(f.random_int(min=1)),
             description=f.sentence(nb_words=4),
             direction=DebtDirection.LENT,
             date_added=datetime.date(2026, 12, i + 1),
@@ -279,7 +298,7 @@ def test_sorting_by_date(client, cleanup):
 
     # get latest
     response = _response(client, "get", debtorId=debtor_id, sortBy="dateAdded")
-    debts = extract_many(response, DebtModel)
+    debts = extract_many(response, DebtRead)
 
     for orig, debt in zip(sorted(fake_debts, key=lambda x: x.date_added), debts):
         assert_same_debt(orig, debt)
@@ -288,7 +307,7 @@ def test_sorting_by_date(client, cleanup):
     response = _response(
         client, "get", debtorId=debtor_id, sortBy="dateAdded", sortDirection="desc"
     )
-    debts = extract_many(response, DebtModel)
+    debts = extract_many(response, DebtRead)
 
     for orig, debt in zip(
         sorted(fake_debts, key=lambda x: x.date_added, reverse=True), debts
@@ -301,9 +320,9 @@ def test_sorting_by_description(client, cleanup):
     f = faker.Faker()
 
     debts = [
-        DebtModel(
+        DebtCreate(
             debtor_id=debtor_id,
-            amount=Decimal(f.random_number()),
+            amount=Decimal(f.random_int(min=1)),
             description=f"Debt {i}",
             direction=DebtDirection.LENT,
         )
@@ -318,7 +337,7 @@ def test_sorting_by_description(client, cleanup):
 
     response = _response(client, "get", debtorId=debtor_id, sortBy="description")
 
-    response_debts = extract_many(response, DebtModel)
+    response_debts = extract_many(response, DebtRead)
     for orig, debt in zip(
         sorted(debts, key=lambda x: x.description), response_debts, strict=True
     ):
@@ -328,7 +347,7 @@ def test_sorting_by_description(client, cleanup):
         client, "get", debtorId=debtor_id, sortBy="description", sortDirection="desc"
     )
 
-    response_debts = extract_many(response, DebtModel)
+    response_debts = extract_many(response, DebtRead)
     for orig, debt in zip(
         sorted(debts, key=lambda x: x.description, reverse=True),
         response_debts,
@@ -342,7 +361,7 @@ def test_sorting_by_amount(client, cleanup):
 
     f = faker.Faker()
     debts = [
-        DebtModel(
+        DebtCreate(
             debtor_id=debtor_id,
             amount=Decimal(i + 1),
             description=f.sentence(nb_words=5),
@@ -359,7 +378,7 @@ def test_sorting_by_amount(client, cleanup):
 
     response = _response(client, "get", debtorId=debtor_id, sortBy="amount")
 
-    response_debts = extract_many(response, DebtModel)
+    response_debts = extract_many(response, DebtRead)
     for orig, debt in zip(
         sorted(debts, key=lambda x: x.amount), response_debts, strict=True
     ):
@@ -369,7 +388,7 @@ def test_sorting_by_amount(client, cleanup):
         client, "get", debtorId=debtor_id, sortBy="amount", sortDirection="desc"
     )
 
-    response_debts = extract_many(response, DebtModel)
+    response_debts = extract_many(response, DebtRead)
     for orig, debt in zip(
         sorted(debts, key=lambda x: x.amount, reverse=True), response_debts, strict=True
     ):
