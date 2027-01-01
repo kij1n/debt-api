@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, Query, status
@@ -10,6 +11,7 @@ from debt_api.services.models import DebtorFilter
 from debt_api.services.models.debtor import DebtorCreate, DebtorRead, DebtorUpdate
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 @router.get("/api/debtor/", response_model=ResponseTemplate)

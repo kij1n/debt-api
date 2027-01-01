@@ -1,3 +1,5 @@
+import logging
+
 from sqlalchemy import Select, desc, inspect
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -8,6 +10,8 @@ from debt_api.exceptions import DatabaseError
 from debt_api.labels import ResponseLabel
 from debt_api.services.models import DebtFilter
 from debt_api.services.models.filtering import SortDirection
+
+logger = logging.getLogger(__name__)
 
 
 def _get_debt_stmt(filter: DebtFilter):
@@ -50,6 +54,7 @@ def db_query_debt(filter: DebtFilter, session: Session) -> None | Debt | list[De
 
         return list(debts)
     except SQLAlchemyError:
+        logger.exception("Database error")
         raise DatabaseError(msg=ResponseLabel.db_error)
 
 
@@ -59,7 +64,10 @@ def db_add_debt(debt: Debt, session: Session) -> None | Debt:
         session.commit()
         session.refresh(debt)
     except SQLAlchemyError:
+        logger.exception("Database error")
         raise DatabaseError(msg=ResponseLabel.db_error)
+
+    logger.info("Added debt with id=%s", debt.id)
 
     return debt
 
@@ -73,8 +81,11 @@ def db_remove_debt(filter: DebtFilter, session: Session) -> None:
         for debt in debts:
             session.delete(debt)
 
+        logger.info("Removing debts:" + "\n".join(debts))
+
         session.commit()
     except SQLAlchemyError:
+        logger.exception("Database error")
         raise DatabaseError(msg=ResponseLabel.db_error)
 
 
@@ -91,7 +102,19 @@ def db_update_debt(model: Debt, session: Session) -> Debt:
                 setattr(debt, attr.key, val)
 
         session.commit()
+        session.refresh(debt)
+
+        logger.info(
+            "Updated debt (id=%s) info: amount=%s, description=%s, date_added=%s, direction=%s",
+            debt.id,
+            debt.amount,
+            debt.description,
+            debt.date_added,
+            debt.direction,
+        )
+
         return debt
 
     except SQLAlchemyError:
+        logger.exception("Database error")
         raise DatabaseError(msg=ResponseLabel.db_error)
