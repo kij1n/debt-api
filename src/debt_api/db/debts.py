@@ -81,7 +81,14 @@ def db_remove_debt(filter: DebtFilter, session: Session) -> None:
         for debt in debts:
             session.delete(debt)
 
-        logger.info("Removing debts:" + "\n".join(debts))
+        logger.info(
+            "Removing debts:"
+            + "\n".join(
+                f"id={d.id}, debtor_id='{d.debtor_id}', description={d.description}, "
+                "direction={d.direction}, date_added={d.date_added}, date_settled={d.date_settled}"
+                for d in debts
+            )
+        )
 
         session.commit()
     except SQLAlchemyError:
