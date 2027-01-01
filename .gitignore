@@ -19,3 +19,4 @@ wheels/
 .env
 .db_data
 scratchpad/
+logs/

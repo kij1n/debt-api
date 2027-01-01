@@ -1,3 +1,5 @@
+import logging
+
 from sqlalchemy import Select, desc, inspect, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -8,6 +10,8 @@ from debt_api.exceptions import DatabaseError
 from debt_api.labels import ResponseLabel
 from debt_api.services.models import DebtorFilter
 from debt_api.services.models.filtering import SortDirection
+
+logger = logging.getLogger(__name__)
 
 
 def _prepare_get_stmt(session: Session, filter: DebtorFilter) -> Select:
@@ -51,8 +55,12 @@ def db_query_debtor(
     filter: DebtorFilter, session: Session
 ) -> None | Debtor | list[Debtor]:
     if filter.id is not None or filter.name is not None:
-        stmt = _prepare_exclusive_get_stmt(session, filter)
-        return session.scalars(stmt).one_or_none()
+        try:
+            stmt = _prepare_exclusive_get_stmt(session, filter)
+            return session.scalars(stmt).one_or_none()
+        except SQLAlchemyError:
+            logger.exception("Database error")
+            raise DatabaseError(msg=ResponseLabel.db_error)
 
     stmt = _prepare_get_stmt(session, filter)
     try:
@@ -65,6 +73,7 @@ def db_query_debtor(
 
         return list(debtors)
     except SQLAlchemyError:
+        logger.exception("Database error")
         raise DatabaseError(msg=ResponseLabel.db_error)
 
 
@@ -74,8 +83,10 @@ def db_add_debtor(debtor: Debtor, session: Session) -> Debtor | None:
         session.commit()
         session.refresh(debtor)
     except SQLAlchemyError:
+        logger.exception("Database error")
         raise DatabaseError(msg=ResponseLabel.db_error)
 
+    logger.info("Added debtor with id=%s", debtor.id)
     return debtor
 
 
@@ -96,7 +107,15 @@ def db_update_debtor(model: Debtor, session: Session) -> Debtor | None:
         session.commit()
         session.refresh(debtor)
 
+        logger.info(
+            "Updated debtor (id=%s) fields: name=%s, date_added: %s",
+            debtor.id,
+            debtor.name,
+            debtor.date_added,
+        )
+
         return debtor
 
     except SQLAlchemyError:
+        logger.exception("Database error")
         raise DatabaseError(msg=ResponseLabel.db_error)
